@@ -1,0 +1,207 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Owner {
+  id                    String    @id @default(cuid())
+  businessName          String
+  email                 String    @unique
+  username              String    @unique
+  password              String
+  verifyCode            String
+  verifyCodeExpiry      DateTime?
+  isVerified            Boolean   @default(false)
+  
+  // Plan information
+  planName              String    @default("free") // "free", "pro", "pro-trial"
+  planStartDate         DateTime?
+  planEndDate           DateTime?
+  
+  // Business details
+  businessAddress       String?
+  businessPhone         String?
+  businessWebsite       String?
+  gstin                 String?
+  gstinVerified         Boolean   @default(false)
+  
+  // Profile settings
+  profilePicture        String?
+  
+  // Subscription details
+  subscriptionId        String?
+  subscriptionStatus    String?   @default("inactive") // "active", "inactive", "cancelled"
+  
+  // Usage tracking
+  invoicesGenerated     Int       @default(0)
+  feedbacksReceivedCount Int      @default(0)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  // Relations
+  invoices              Invoice[]
+  feedbacksReceived     Feedback[] @relation("FeedbackReceiver")
+  
+  @@map("owners")
+}
+
+model Invoice {
+  id                    String    @id @default(cuid())
+  invoiceId             String    @unique
+  ownerId               String
+  
+  // Customer details
+  customerName          String?
+  customerEmail         String?
+  customerPhone         String?
+  customerAddress       String?
+  
+  // Invoice details
+  invoiceAmount         Float?
+  invoiceDate           DateTime?
+  dueDate               DateTime?
+  invoiceDescription    String?
+  
+  // File information
+  originalFileName      String?
+  uploadedFileName      String?
+  fileUrl               String?
+  qrCodeUrl             String?
+  
+  // Coupon information
+  couponCode            String?
+  couponDescription     String?
+  couponExpiryDate      DateTime?
+  isCouponUsed          Boolean   @default(false)
+  couponCreatedAt       DateTime?
+  
+  // Status and tracking
+  status                String    @default("active") // "active", "paid", "overdue", "cancelled"
+  feedbackCollected     Boolean   @default(false)
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  // Relations
+  owner                 Owner     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  feedbacks             Feedback[]
+  
+  @@map("invoices")
+}
+
+model Feedback {
+  id                        String    @id @default(cuid())
+  givenToId                 String
+  invoiceId                 String?
+  
+  // Rating fields (1-5 scale)
+  satisfactionRating        Int
+  communicationRating       Int
+  qualityOfServiceRating    Int
+  valueForMoneyRating       Int
+  recommendRating           Int
+  overAllRating             Int
+  
+  // Text feedback
+  feedbackContent           String?
+  suggestionContent         String?
+  
+  // Customer information (optional)
+  customerName              String?
+  customerEmail             String?
+  
+  // Timestamps
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+  
+  // Relations
+  givenTo                   Owner     @relation("FeedbackReceiver", fields: [givenToId], references: [id], onDelete: Cascade)
+  invoice                   Invoice?  @relation(fields: [invoiceId], references: [id], onDelete: SetNull)
+  
+  @@map("feedbacks")
+}
+
+model InvoxlyReview {
+  id                    String    @id @default(cuid())
+  review                String
+  
+  // Timestamps
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+  
+  @@map("invoxly_reviews")
+}
+
+model DeletedAccount {
+  id                    String    @id @default(cuid())
+  email                 String
+  deletionDate          DateTime
+  
+  // Additional tracking
+  reason                String?
+  createdAt             DateTime  @default(now())
+  
+  @@map("deleted_accounts")
+}
+
+// Session model for NextAuth.js
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  accounts      Account[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
